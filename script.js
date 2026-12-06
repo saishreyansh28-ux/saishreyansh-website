@@ -24,8 +24,8 @@ function renderEntry(entry) {
 
 async function loadEntries() {
   try {
-    const response = await fetch('/api/feedback');
-    if (!response.ok) return;
+    const response = await fetch('/api/feedback', { cache: 'no-store' });
+    if (!response.ok) return false;
     const published = await response.json();
     entries.replaceChildren();
     if (published.length === 0) {
@@ -33,11 +33,13 @@ async function loadEntries() {
       empty.className = 'empty-note';
       empty.textContent = 'The guestbook is just getting started. Leave the first note!';
       entries.append(empty);
-      return;
+      return true;
     }
     published.forEach((entry) => entries.append(renderEntry(entry)));
+    return true;
   } catch {
     // Keep the starter message visible if the feedback service is unavailable.
+    return false;
   }
 }
 
@@ -65,9 +67,16 @@ form.addEventListener('submit', async (event) => {
     if (!response.ok) throw new Error(result.error || 'Could not send that note.');
     form.reset();
     characterCount.textContent = '0 / 420';
-    formStatus.textContent = 'Thanks! Your note is now public and committed to GitHub.';
-    entries.querySelector('.empty-note')?.remove();
-    entries.prepend(renderEntry(result.entry));
+    formStatus.textContent = 'Your note is committed to feedback.md. Loading the guestbook…';
+    let loadedFromGitHub = false;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      loadedFromGitHub = await loadEntries();
+      if (loadedFromGitHub) break;
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+    formStatus.textContent = loadedFromGitHub
+      ? 'Thanks! Your note is now shown from feedback.md.'
+      : 'Your note is committed to feedback.md. Refresh the page shortly to load it.';
   } catch (error) {
     formStatus.textContent = error.message || 'Could not send that note right now. Please try again later.';
   } finally {
@@ -76,3 +85,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 loadEntries();
+window.setInterval(loadEntries, 30_000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) loadEntries();
+});

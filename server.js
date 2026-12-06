@@ -46,6 +46,7 @@ const publicFiles = {
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
   '/script.js': ['script.js', 'text/javascript; charset=utf-8'],
+  '/favicon.png': ['favicon.png', 'image/png'],
 };
 
 const initialFeedback = `# Public guestbook entries\n\nNew notes submitted through the site are committed here and shown publicly. Please do not post private details.\n\n<!-- guestbook-entries:start -->\n<!-- guestbook-entries:end -->\n`;

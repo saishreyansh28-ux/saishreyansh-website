@@ -13,8 +13,5 @@ New notes submitted through the site are committed here and shown publicly. Plea
 
 > adfa
 
-### Sync test — 2026-12-06
-
-> Temporary guestbook sync test\.
 
 <!-- guestbook-entries:end -->

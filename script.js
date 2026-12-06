@@ -57,6 +57,10 @@ form.addEventListener('submit', async (event) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: form.elements.name.value, message: messageField.value }),
     });
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+      throw new Error('The guestbook API route was not found. Nginx needs to proxy /api/feedback to the Node server.');
+    }
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || 'Could not send that note.');
     form.reset();

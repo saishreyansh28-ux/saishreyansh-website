@@ -4,14 +4,43 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 const ROOT = __dirname;
-const DATA_DIR = path.join(ROOT, 'data');
-const DATA_FILE = path.join(DATA_DIR, 'feedback.json');
+
+function loadLocalEnv() {
+  const envPath = path.join(ROOT, '.env');
+  if (!fs.existsSync(envPath)) return;
+  const allowed = new Set(['GITHUB_TOKEN', 'GITHUB_REPOSITORY', 'GITHUB_BRANCH', 'GITHUB_FEEDBACK_FILE', 'HOST', 'PORT']);
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Z_]+)\s*=\s*(.*?)\s*$/);
+    if (!match || !allowed.has(match[1]) || process.env[match[1]]) continue;
+    let value = match[2];
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    process.env[match[1]] = value;
+  }
+}
+
+loadLocalEnv();
+
 const HOST = process.env.HOST || '127.0.0.1';
 const PORT = Number(process.env.PORT || 8000);
+const REPOSITORY = process.env.GITHUB_REPOSITORY || 'saishreyansh28-ux/saishreyansh-website';
+const BRANCH = process.env.GITHUB_BRANCH || 'main';
+const FEEDBACK_FILE = process.env.GITHUB_FEEDBACK_FILE || 'feedback.md';
 const MAX_BODY = 5_000;
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_WINDOW = 3;
 const requestsByAddress = new Map();
+let commitQueue = Promise.resolve();
+
+const [REPO_OWNER, REPO_NAME] = REPOSITORY.split('/');
+if (!REPO_OWNER || !REPO_NAME || REPOSITORY.split('/').length !== 2) {
+  throw new Error('GITHUB_REPOSITORY must have the form owner/repository.');
+}
+if (FEEDBACK_FILE.startsWith('/') || FEEDBACK_FILE.split('/').includes('..')) {
+  throw new Error('GITHUB_FEEDBACK_FILE must be a relative path inside the repository.');
+}
+
+const apiUrl = `https://api.github.com/repos/${encodeURIComponent(REPO_OWNER)}/${encodeURIComponent(REPO_NAME)}/contents/${FEEDBACK_FILE.split('/').map(encodeURIComponent).join('/')}`;
+const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(REPO_OWNER)}/${encodeURIComponent(REPO_NAME)}/${encodeURIComponent(BRANCH)}/${FEEDBACK_FILE.split('/').map(encodeURIComponent).join('/')}`;
 const publicFiles = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/index.html': ['index.html', 'text/html; charset=utf-8'],
@@ -19,19 +48,24 @@ const publicFiles = {
   '/script.js': ['script.js', 'text/javascript; charset=utf-8'],
 };
 
-fs.mkdirSync(DATA_DIR, { recursive: true });
-if (!fs.existsSync(DATA_FILE)) fs.writeFileSync(DATA_FILE, '[]\n', { mode: 0o600 });
+const initialFeedback = `# Public guestbook entries\n\nNew notes submitted through the site are committed here and shown publicly. Please do not post private details.\n\n<!-- guestbook-entries:start -->\n<!-- guestbook-entries:end -->\n`;
 
-function readEntries() {
-  try { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-  catch { return []; }
+function githubHeaders() {
+  return {
+    Authorization: `Bearer ${getGitHubToken()}`,
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+    'Content-Type': 'application/json',
+  };
 }
 
-function writeEntries(entries) {
-  const temporary = `${DATA_FILE}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(entries, null, 2)}\n`, { mode: 0o600 });
-  fs.renameSync(temporary, DATA_FILE);
-  fs.chmodSync(DATA_FILE, 0o600);
+function getGitHubToken() {
+  const directToken = process.env.GITHUB_TOKEN?.trim();
+  if (directToken) return directToken;
+  const tokenFile = process.env.GITHUB_TOKEN_FILE;
+  if (!tokenFile) return '';
+  try { return fs.readFileSync(tokenFile, 'utf8').trim(); }
+  catch { return ''; }
 }
 
 function sendJson(response, status, value) {
@@ -74,6 +108,86 @@ function rateLimited(address) {
   return false;
 }
 
+function parseFeedback(markdown) {
+  const entries = [];
+  const marker = /^<!-- guestbook-entry:([A-Za-z0-9_-]+) -->$/gm;
+  for (const match of markdown.matchAll(marker)) {
+    try {
+      const entry = JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8'));
+      if (typeof entry.name === 'string' && typeof entry.message === 'string' && typeof entry.createdAt === 'string') {
+        entries.push({ name: entry.name, message: entry.message, createdAt: entry.createdAt });
+      }
+    } catch {
+      // Ignore malformed entries rather than breaking the guestbook.
+    }
+  }
+  return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
+}
+
+async function fetchPublicFeedback() {
+  const response = await fetch(`${rawUrl}?cache=${Date.now()}`, { cache: 'no-store' });
+  if (response.status === 404) return [];
+  if (!response.ok) throw new Error('Could not load the guestbook from GitHub.');
+  return parseFeedback(await response.text());
+}
+
+async function getRemoteFeedbackFile() {
+  const response = await fetch(`${apiUrl}?ref=${encodeURIComponent(BRANCH)}`, {
+    headers: githubHeaders(),
+    cache: 'no-store',
+  });
+  if (response.status === 404) return { content: initialFeedback, sha: undefined };
+  if (!response.ok) throw new Error(`GitHub could not read ${FEEDBACK_FILE} (${response.status}).`);
+  const file = await response.json();
+  if (file.encoding !== 'base64' || typeof file.content !== 'string') {
+    throw new Error('GitHub returned an unsupported feedback file format.');
+  }
+  return { content: Buffer.from(file.content, 'base64').toString('utf8'), sha: file.sha };
+}
+
+function escapeMarkdown(text) {
+  const special = new Set(['\\', '`', '*', '_', '{', '}', '[', ']', '(', ')', '#', '+', '-', '.', '!', '|', '>']);
+  return [...text].map((character) => special.has(character) ? `\\${character}` : character).join('');
+}
+
+function appendEntry(markdown, entry) {
+  const encoded = Buffer.from(JSON.stringify(entry)).toString('base64url');
+  const date = new Date(entry.createdAt).toISOString().slice(0, 10);
+  const message = entry.message.split(/\r?\n/).map((line) => `> ${escapeMarkdown(line)}`).join('\n');
+  const block = `<!-- guestbook-entry:${encoded} -->\n### ${escapeMarkdown(entry.name)} — ${date}\n\n${message}\n\n`;
+  const endMarker = '<!-- guestbook-entries:end -->';
+  if (!markdown.includes(endMarker)) markdown = `${markdown.trimEnd()}\n\n${endMarker}\n`;
+  return markdown.replace(endMarker, `${block}${endMarker}`);
+}
+
+async function writeEntryToGitHub(entry) {
+  if (!getGitHubToken()) throw new Error('GitHub is not connected yet. Add a repo-scoped token on the server.');
+
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const current = await getRemoteFeedbackFile();
+    const content = appendEntry(current.content, entry);
+    const payload = {
+      message: 'Add guestbook entry',
+      content: Buffer.from(content, 'utf8').toString('base64'),
+      branch: BRANCH,
+      ...(current.sha ? { sha: current.sha } : {}),
+    };
+    const response = await fetch(apiUrl, { method: 'PUT', headers: githubHeaders(), body: JSON.stringify(payload) });
+    if (response.ok) return;
+    if (response.status === 409 || response.status === 422) continue;
+    const detail = await response.json().catch(() => ({}));
+    const reason = typeof detail.message === 'string' ? detail.message : 'check the token and repository permissions';
+    throw new Error(`GitHub could not save the note (${response.status}: ${reason}).`);
+  }
+  throw new Error('GitHub had another update at the same time. Please try posting again.');
+}
+
+function commitEntry(entry) {
+  const result = commitQueue.then(() => writeEntryToGitHub(entry));
+  commitQueue = result.catch(() => {});
+  return result;
+}
+
 const server = http.createServer(async (request, response) => {
   response.setHeader('X-Content-Type-Options', 'nosniff');
   response.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
@@ -83,21 +197,18 @@ const server = http.createServer(async (request, response) => {
   const pathname = new URL(request.url, `http://${request.headers.host || 'localhost'}`).pathname;
 
   if (pathname === '/api/feedback' && request.method === 'GET') {
-    const approved = readEntries()
-      .filter((entry) => entry.status === 'approved')
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-      .slice(0, 100)
-      .map(({ name, message, createdAt }) => ({ name, message, createdAt }));
-    return sendJson(response, 200, approved);
+    try { return sendJson(response, 200, await fetchPublicFeedback()); }
+    catch (error) { return sendJson(response, 502, { error: error.message }); }
   }
 
   if (pathname === '/api/feedback' && request.method === 'POST') {
     try {
-      const address = request.socket.remoteAddress || 'unknown';
+      if (!getGitHubToken()) return sendJson(response, 503, { error: 'GitHub is not connected yet. Add a repo-scoped token on the server.' });
+      const address = request.headers['x-real-ip'] || request.socket.remoteAddress || 'unknown';
       if (rateLimited(address)) return sendJson(response, 429, { error: 'That’s a lot of notes at once. Please try again later.' });
       const body = await readJson(request);
-      const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
-      const message = typeof body.message === 'string' ? body.message.trim() : '';
+      const name = typeof body?.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+      const message = typeof body?.message === 'string' ? body.message.trim() : '';
       if (name.length < 1 || name.length > 24) return sendJson(response, 400, { error: 'Please enter a name or nickname up to 24 characters.' });
       if (message.length < 2 || message.length > 420) return sendJson(response, 400, { error: 'Your note should be 2–420 characters long.' });
       const privateInfo = /\b[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}\b|(?:\+?\d[\d\s().-]{7,}\d)|\b(?:https?:\/\/|www\.)/i;
@@ -108,13 +219,11 @@ const server = http.createServer(async (request, response) => {
         return sendJson(response, 400, { error: 'Please remove unusual control characters from your note.' });
       }
 
-      const entries = readEntries();
-      entries.push({ id: randomUUID(), name, message, createdAt: new Date().toISOString(), status: 'approved' });
-      writeEntries(entries);
-      return sendJson(response, 202, { ok: true });
+      const entry = { id: randomUUID(), name, message, createdAt: new Date().toISOString() };
+      await commitEntry(entry);
+      return sendJson(response, 201, { ok: true, entry: { name: entry.name, message: entry.message, createdAt: entry.createdAt } });
     } catch (error) {
-      if (!response.headersSent && !response.destroyed) return sendJson(response, 400, { error: error.message || 'Could not save that note.' });
-      return undefined;
+      return sendJson(response, error.message.includes('GitHub is not connected yet') ? 503 : 502, { error: error.message || 'Could not save that note.' });
     }
   }
 

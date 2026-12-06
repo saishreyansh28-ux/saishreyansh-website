@@ -5,6 +5,7 @@ const messageField = document.getElementById('message');
 const characterCount = document.getElementById('character-count');
 const formStatus = document.getElementById('form-status');
 const entries = document.getElementById('guestbook-entries');
+let loadingEntries = false;
 
 function renderEntry(entry) {
   const article = document.createElement('article');
@@ -23,6 +24,8 @@ function renderEntry(entry) {
 }
 
 async function loadEntries() {
+  if (loadingEntries) return false;
+  loadingEntries = true;
   try {
     const response = await fetch('/api/feedback', { cache: 'no-store' });
     if (!response.ok) return false;
@@ -40,6 +43,8 @@ async function loadEntries() {
   } catch {
     // Keep the starter message visible if the feedback service is unavailable.
     return false;
+  } finally {
+    loadingEntries = false;
   }
 }
 
@@ -85,7 +90,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 loadEntries();
-window.setInterval(loadEntries, 30_000);
+window.setInterval(loadEntries, 1_000);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) loadEntries();
 });

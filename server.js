@@ -111,16 +111,17 @@ function rateLimited(address) {
 
 function parseFeedback(markdown) {
   const entries = [];
-  const marker = /^<!-- guestbook-entry:([A-Za-z0-9_-]+) -->$/gm;
-  for (const match of markdown.matchAll(marker)) {
-    try {
-      const entry = JSON.parse(Buffer.from(match[1], 'base64url').toString('utf8'));
-      if (typeof entry.name === 'string' && typeof entry.message === 'string' && typeof entry.createdAt === 'string') {
-        entries.push({ name: entry.name, message: entry.message, createdAt: entry.createdAt });
-      }
-    } catch {
-      // Ignore malformed entries rather than breaking the guestbook.
-    }
+  const section = markdown.split('<!-- guestbook-entries:start -->')[1]?.split('<!-- guestbook-entries:end -->')[0] || '';
+  const entryPattern = /^### (.+) — (\d{4}-\d{2}-\d{2})\r?\n\r?\n((?:> ?.*(?:\r?\n|$))+)/gm;
+  const unescapeMarkdown = (text) => text.replace(/\\([\\`*_{}\[\]()#+.!|>~-])/g, '$1');
+
+  for (const match of section.matchAll(entryPattern)) {
+    const message = match[3].trimEnd().split(/\r?\n/).map((line) => unescapeMarkdown(line.replace(/^> ?/, ''))).join('\n');
+    entries.push({
+      name: unescapeMarkdown(match[1]),
+      message,
+      createdAt: `${match[2]}T00:00:00.000Z`,
+    });
   }
   return entries.sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 100);
 }
@@ -152,10 +153,9 @@ function escapeMarkdown(text) {
 }
 
 function appendEntry(markdown, entry) {
-  const encoded = Buffer.from(JSON.stringify(entry)).toString('base64url');
   const date = new Date(entry.createdAt).toISOString().slice(0, 10);
   const message = entry.message.split(/\r?\n/).map((line) => `> ${escapeMarkdown(line)}`).join('\n');
-  const block = `<!-- guestbook-entry:${encoded} -->\n### ${escapeMarkdown(entry.name)} — ${date}\n\n${message}\n\n`;
+  const block = `### ${escapeMarkdown(entry.name)} — ${date}\n\n${message}\n\n`;
   const endMarker = '<!-- guestbook-entries:end -->';
   if (!markdown.includes(endMarker)) markdown = `${markdown.trimEnd()}\n\n${endMarker}\n`;
   return markdown.replace(endMarker, `${block}${endMarker}`);

@@ -30,6 +30,9 @@ async function loadEntries() {
     const response = await fetch('/api/feedback', { cache: 'no-store' });
     if (!response.ok) return false;
     const published = await response.json();
+    if (formStatus.textContent === 'Your note is committed to feedback.md. Refresh the page shortly to load it.') {
+      formStatus.textContent = '';
+    }
     entries.replaceChildren();
     if (published.length === 0) {
       const empty = document.createElement('p');

@@ -90,7 +90,7 @@ form.addEventListener('submit', async (event) => {
 });
 
 loadEntries();
-window.setInterval(loadEntries, 1_000);
+window.setInterval(loadEntries, 250);
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) loadEntries();
 });

@@ -28,8 +28,11 @@ const FEEDBACK_FILE = process.env.GITHUB_FEEDBACK_FILE || 'feedback.md';
 const MAX_BODY = 5_000;
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_WINDOW = 3;
+const FEEDBACK_CACHE_MS = 500;
 const requestsByAddress = new Map();
 let commitQueue = Promise.resolve();
+let feedbackCache = { entries: [], expiresAt: 0 };
+let feedbackFetch = null;
 
 const [REPO_OWNER, REPO_NAME] = REPOSITORY.split('/');
 if (!REPO_OWNER || !REPO_NAME || REPOSITORY.split('/').length !== 2) {
@@ -127,10 +130,23 @@ function parseFeedback(markdown) {
 }
 
 async function fetchPublicFeedback() {
-  const response = await fetch(`${rawUrl}?cache=${Date.now()}`, { cache: 'no-store' });
-  if (response.status === 404) return [];
-  if (!response.ok) throw new Error('Could not load the guestbook from GitHub.');
-  return parseFeedback(await response.text());
+  if (Date.now() < feedbackCache.expiresAt) return feedbackCache.entries;
+  if (feedbackFetch) return feedbackFetch;
+
+  feedbackFetch = (async () => {
+    const response = await fetch(`${rawUrl}?cache=${Date.now()}`, { cache: 'no-store' });
+    if (response.status === 404) {
+      feedbackCache = { entries: [], expiresAt: Date.now() + FEEDBACK_CACHE_MS };
+      return [];
+    }
+    if (!response.ok) throw new Error('Could not load the guestbook from GitHub.');
+    const entries = parseFeedback(await response.text());
+    feedbackCache = { entries, expiresAt: Date.now() + FEEDBACK_CACHE_MS };
+    return entries;
+  })();
+
+  try { return await feedbackFetch; }
+  finally { feedbackFetch = null; }
 }
 
 async function getRemoteFeedbackFile() {
@@ -174,7 +190,10 @@ async function writeEntryToGitHub(entry) {
       ...(current.sha ? { sha: current.sha } : {}),
     };
     const response = await fetch(apiUrl, { method: 'PUT', headers: githubHeaders(), body: JSON.stringify(payload) });
-    if (response.ok) return;
+    if (response.ok) {
+      feedbackCache = { entries: parseFeedback(content), expiresAt: Date.now() + FEEDBACK_CACHE_MS };
+      return;
+    }
     if (response.status === 409 || response.status === 422) continue;
     const detail = await response.json().catch(() => ({}));
     const reason = typeof detail.message === 'string' ? detail.message : 'check the token and repository permissions';

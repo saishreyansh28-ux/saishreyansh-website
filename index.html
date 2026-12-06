@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f4f1ea" />
+    <meta name="description" content="A little corner of the internet belonging to Sai Shreyansh." />
+    <title>Sai Shreyansh — About me</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="styles.css" />
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="wordmark" href="#top" aria-label="Sai Shreyansh, home">SS<span>.</span></a>
+        <nav aria-label="Main navigation">
+          <a href="#about">About</a>
+          <a href="#work">What I make</a>
+          <a href="#interests">Interests</a>
+          <a href="#guestbook">Guestbook</a>
+          <a class="nav-contact" href="https://github.com/saishreyansh28-ux" target="_blank" rel="noreferrer">GitHub <span aria-hidden="true">↗</span></a>
+        </nav>
+      </header>
+
+      <main id="top">
+        <section class="hero" aria-labelledby="hero-title">
+          <div class="hero-copy">
+            <p class="eyebrow"><span class="status-dot"></span> A small corner of the internet</p>
+            <h1 id="hero-title">Hi, I’m<br /><span>Sai Shreyansh.</span></h1>
+            <p class="hero-intro">Curious by nature. Always learning, making, and following ideas to see where they go. I’m part of Hack Club, a community of young people who build things with code.</p>
+            <a class="text-link" href="#about">A little more about me <span aria-hidden="true">↓</span></a>
+          </div>
+          <div class="hero-art" aria-label="Decorative abstract orange sun and blue orbit" role="img">
+            <div class="art-grid"></div>
+            <div class="orbit orbit-one"></div>
+            <div class="orbit orbit-two"></div>
+            <div class="sun"></div>
+            <div class="spark spark-one">✳</div>
+            <div class="spark spark-two">✳</div>
+            <span class="art-caption">CURRENTLY IN<br />MAKING MODE</span>
+          </div>
+          <span class="hero-index">01 / 03</span>
+        </section>
+
+        <section class="about section-block" id="about">
+          <div class="section-label"><span>01</span> THE SHORT VERSION</div>
+          <div class="about-content">
+            <h2>Learning a little.<br /><em>Making a lot.</em></h2>
+            <div class="about-text">
+              <p>I’m Sai Shreyansh. I like understanding how things work and turning interesting ideas into something real. I’m in Hack Club, where I get to learn by making projects and sharing ideas with other builders.</p>
+              <p>This site is my little home on the web—a place to share what I’m exploring, what I’m learning, and the things I make along the way.</p>
+              <a class="profile-link" href="https://github.com/saishreyansh28-ux" target="_blank" rel="noreferrer">Find me on GitHub <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+        </section>
+
+        <section class="work section-block" id="work">
+          <div class="section-label"><span>02</span> WHAT I MAKE</div>
+          <div class="work-content">
+            <div><h2>Ideas are more fun<br /><em>when they’re real.</em></h2><p>I like trying things out, learning new tools, and making projects that solve a problem or make someone smile.</p></div>
+            <a class="github-card" href="https://github.com/saishreyansh28-ux" target="_blank" rel="noreferrer">
+              <span class="github-mark" aria-hidden="true">GH</span>
+              <span><small>MY PROJECTS & EXPERIMENTS</small><strong>github.com/<br />saishreyansh28-ux</strong></span>
+              <span class="github-arrow" aria-hidden="true">↗</span>
+            </a>
+          </div>
+        </section>
+
+        <section class="interests section-block" id="interests">
+          <div class="section-label"><span>03</span> THINGS I’M INTO</div>
+          <div class="interest-list">
+            <article class="interest-card">
+              <span class="interest-number">01</span>
+              <div><h3>Curious questions</h3><p>Following a “how does that work?” wherever it leads.</p></div>
+              <span class="interest-icon" aria-hidden="true">↗</span>
+            </article>
+            <article class="interest-card">
+              <span class="interest-number">02</span>
+              <div><h3>Making things</h3><p>Taking an idea from “what if?” to a first version.</p></div>
+              <span class="interest-icon" aria-hidden="true">✳</span>
+            </article>
+            <article class="interest-card">
+              <span class="interest-number">03</span>
+              <div><h3>Always learning</h3><p>Picking up new skills, one small experiment at a time.</p></div>
+              <span class="interest-icon" aria-hidden="true">⌁</span>
+            </article>
+          </div>
+        </section>
+
+        <section class="guestbook section-block" id="guestbook">
+          <div class="section-label"><span>04</span> THE GUESTBOOK</div>
+          <div class="guestbook-content">
+            <div class="guestbook-intro">
+              <h2>Leave a little<br /><em>kindness.</em></h2>
+              <p>Got a thought, an idea, or a kind word? Leave a note and it’ll show up below for everyone to read.</p>
+              <p class="privacy-note">Please keep it kind. Use a nickname if you prefer, and don’t include private details like your school, phone number, or email. Entries are public as soon as they’re posted.</p>
+            </div>
+            <form class="guestbook-form" id="guestbook-form">
+              <label for="name">Name or nickname</label>
+              <input id="name" name="name" type="text" maxlength="24" placeholder="What should I call you?" autocomplete="nickname" required />
+              <label for="message">Your note</label>
+              <textarea id="message" name="message" rows="5" maxlength="420" placeholder="Write a short, kind note…" required></textarea>
+              <div class="form-bottom"><span id="character-count">0 / 420</span><button type="submit">Post note <span aria-hidden="true">↗</span></button></div>
+              <p class="form-status" id="form-status" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+          <div class="guestbook-entries" id="guestbook-entries" aria-live="polite">
+            <p class="empty-note">The guestbook is just getting started. Leave the first note!</p>
+          </div>
+        </section>
+
+        <section class="closing">
+          <p class="eyebrow">YOU MADE IT TO THE END</p>
+          <h2>Thanks for<br />stopping by<span>.</span></h2>
+          <a class="round-link" href="https://github.com/saishreyansh28-ux" target="_blank" rel="noreferrer" aria-label="Open GitHub profile">↗</a>
+          <a class="closing-link" href="https://github.com/saishreyansh28-ux" target="_blank" rel="noreferrer">Find me on GitHub <span aria-hidden="true">↗</span></a>
+          <div class="closing-doodle" aria-hidden="true">✳</div>
+        </section>
+      </main>
+
+      <footer>
+        <a class="wordmark" href="#top">SS<span>.</span></a>
+        <p>Made with curiosity <span aria-hidden="true">✳</span> © <span id="year"></span> Sai Shreyansh</p>
+        <a class="back-top" href="#top">Back to top ↑</a>
+      </footer>
+    </div>
+  </body>
+</html>

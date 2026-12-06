@@ -26,16 +26,16 @@ async function loadEntries() {
   try {
     const response = await fetch('/api/feedback');
     if (!response.ok) return;
-    const approved = await response.json();
+    const published = await response.json();
     entries.replaceChildren();
-    if (approved.length === 0) {
+    if (published.length === 0) {
       const empty = document.createElement('p');
       empty.className = 'empty-note';
       empty.textContent = 'The guestbook is just getting started. Leave the first note!';
       entries.append(empty);
       return;
     }
-    approved.forEach((entry) => entries.append(renderEntry(entry)));
+    published.forEach((entry) => entries.append(renderEntry(entry)));
   } catch {
     // Keep the starter message visible if the feedback service is unavailable.
   }
@@ -61,8 +61,9 @@ form.addEventListener('submit', async (event) => {
     if (!response.ok) throw new Error(result.error || 'Could not send that note.');
     form.reset();
     characterCount.textContent = '0 / 420';
-    formStatus.textContent = 'Thanks! Your note is now public in the guestbook.';
-    await loadEntries();
+    formStatus.textContent = 'Thanks! Your note is now public and committed to GitHub.';
+    entries.querySelector('.empty-note')?.remove();
+    entries.prepend(renderEntry(result.entry));
   } catch (error) {
     formStatus.textContent = error.message || 'Could not send that note right now. Please try again later.';
   } finally {

@@ -28,7 +28,7 @@ const FEEDBACK_FILE = process.env.GITHUB_FEEDBACK_FILE || 'feedback.md';
 const MAX_BODY = 5_000;
 const WINDOW_MS = 60 * 60 * 1000;
 const MAX_PER_WINDOW = 3;
-const FEEDBACK_CACHE_MS = 500;
+const FEEDBACK_CACHE_MS = 1_000;
 const requestsByAddress = new Map();
 let commitQueue = Promise.resolve();
 let feedbackCache = { entries: [], expiresAt: 0 };
@@ -134,13 +134,20 @@ async function fetchPublicFeedback() {
   if (feedbackFetch) return feedbackFetch;
 
   feedbackFetch = (async () => {
-    const response = await fetch(`${rawUrl}?cache=${Date.now()}`, { cache: 'no-store' });
+    const response = await fetch(`${apiUrl}?ref=${encodeURIComponent(BRANCH)}&cache=${Date.now()}`, {
+      headers: githubHeaders(),
+      cache: 'no-store',
+    });
     if (response.status === 404) {
       feedbackCache = { entries: [], expiresAt: Date.now() + FEEDBACK_CACHE_MS };
       return [];
     }
     if (!response.ok) throw new Error('Could not load the guestbook from GitHub.');
-    const entries = parseFeedback(await response.text());
+    const file = await response.json();
+    if (file.encoding !== 'base64' || typeof file.content !== 'string') {
+      throw new Error('GitHub returned an unsupported feedback file format.');
+    }
+    const entries = parseFeedback(Buffer.from(file.content, 'base64').toString('utf8'));
     feedbackCache = { entries, expiresAt: Date.now() + FEEDBACK_CACHE_MS };
     return entries;
   })();

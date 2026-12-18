@@ -11,8 +11,4 @@ New notes submitted through the site are committed here and shown publicly. Plea
 
 > I built this website\! Enjoy
 
-### test — 2026-12-18
-
-> test
-
 <!-- guestbook-entries:end -->
